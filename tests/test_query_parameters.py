@@ -1,4 +1,4 @@
-'''Round-trip public discovery requests through Requests without network access.'''
+'''Round-trip discovery and catalog requests through Requests without network access.'''
 
 import json
 from unittest.mock import Mock
@@ -72,3 +72,17 @@ def test_normalize_whitespace_and_omit_none(discovery):
     params = discovery('search', {'fmt_options': {'groups_max_depth': 0, 'show_hidden_facets': False}})
     assert params['fmt_options[groups_max_depth]'] == ['0']
     assert params['fmt_options[show_hidden_facets]'] == ['False']
+
+
+def test_catalog_notification_email_preserves_plus_alias():
+    '''Catalog writes must preserve a plus alias when the server decodes the query.'''
+    email = 'alerts+catalog@example.com'
+    with requests.Session() as session:
+        session.send = Mock(return_value=Mock(ok=True))
+        client = ConstructorIO({'api_key': 'test', 'api_token': 'test', 'requests': session})
+        client.catalog.create_or_replace_items({
+            'items': [{'id': '1', 'name': 'Boots'}],
+            'notification_email': email,
+        })
+        request = session.send.call_args.args[0]
+        assert parse_qs(urlsplit(request.url).query)['notification_email'] == [email]
