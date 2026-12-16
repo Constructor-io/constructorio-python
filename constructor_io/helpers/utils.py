@@ -2,7 +2,6 @@
 
 import json
 from re import sub
-from urllib.parse import parse_qs, quote, unquote
 
 from constructor_io.helpers.exception import (ConstructorException,
                                               HttpException)
@@ -28,31 +27,19 @@ def create_auth_header(options):
     return (options.get('api_token'),'')
 
 def clean_params(params_obj):
-    '''Clean query parameters'''
+    """Normalize whitespace in scalar strings and leave encoding to urlencode.
 
-    cleaned_params = {}
+    Values here are raw application data. Parsing them as a query string would
+    turn literal plus signs into spaces and decode percent sequences inside
+    identifiers, filter values and serialized JSON.
+    """
 
-    for key, value in params_obj.items():
-        if isinstance(value, str):
-            # Replace non-breaking spaces (or any other type of spaces caught by the regex)
-            # - with a regular white space
-            cleaned_params[key] = unquote(our_encode_uri_component(value))
-        elif value is not None:
-            cleaned_params[key] = value
+    return {
+        key: sub(r'\s', ' ', value) if isinstance(value, str) else value
+        for key, value in params_obj.items()
+        if value is not None
+    }
 
-    return cleaned_params
-
-def our_encode_uri_component(string):
-    '''Replace special characters'''
-
-    if string:
-        str_replaced = sub('&', '%26', string)
-        parsed_str_obj = parse_qs(f's={str_replaced}')
-        decoded = sub(r'\s', ' ', parsed_str_obj['s'][0])
-
-        return quote(decoded)
-
-    return None
 
 def create_shared_query_params(options, parameters, user_parameters):
     # pylint: disable=too-many-branches
